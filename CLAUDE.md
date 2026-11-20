@@ -14,10 +14,13 @@ Next.js + Supabaseで構築し、Vercelにデプロイする
 ## ディレクトリ構成
 ```
 src/
-└── app/            # ページとレイアウト
-    ├── globals.css # グローバルスタイル
-    ├── layout.tsx  # 共通レイアウト
-    └── page.tsx    # トップページ
+├── app/                # ページとレイアウト
+│   ├── globals.css     # グローバルスタイル
+│   ├── layout.tsx      # 共通レイアウト
+│   └── page.tsx        # トップページ
+├── lib/
+│   └── supabase.ts     # Supabaseクライアント生成・環境変数取得
+└── instrumentation.ts  # サーバー起動時のSupabase接続確認
 ```
 
 ## 重要: Next.js のバージョンについて
@@ -38,6 +41,14 @@ src/
 - `next.config.ts` で `cacheComponents` と `partialPrefetching` を有効化している。キャッシュ・データ取得の挙動は従来の Next.js と異なるため、関連ドキュメントを確認してから実装する。
 - Tailwind CSS v4 を Turbopack ローダー (`@tailwindcss/turbopack`) 経由で `*.css` に適用している（`next.config.ts` の `turbopack.rules`）。PostCSS 設定ファイルはない。
 - パスエイリアス: `@/*` → `src/*` (`tsconfig.json`)。
+
+## Supabase
+
+- 接続には `@supabase/supabase-js` を使う。Supabase クライアントは `src/lib/supabase.ts` の `createSupabaseClient()` で生成する（環境変数の読み取りは `getSupabaseEnv()`、未設定時は例外を投げる）。
+- 環境変数のキーは `.env.example` に記載（`NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`）。実際の値は `.env.local` に置く（`.gitignore` で除外済み、`.env.example` のみコミット対象）。新しい環境変数を追加したら `.env.example` にもキーを追記する。
+- `src/instrumentation.ts` の `register()` で、サーバー起動時に一度だけ Supabase（`/auth/v1/health`）への接続を確認する。成功時はログを出さず、失敗時のみ `console.error` で `[supabase] 接続失敗: ...` を出す。環境変数を変更した場合は `npm run dev` の再起動が必要。
+- Supabase プロジェクト（`task-kanban`、リージョン ap-northeast-1）の情報・テーブル操作は Supabase MCP（`.mcp.json`）で確認する。
+- テストでは Supabase など外部依存のみモック化する（テストルール参照）。
 
 ## テスト
 
