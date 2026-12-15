@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { TaskInput, TaskStatus } from "@/types/task";
 
 export const statusOptions: { value: TaskStatus; label: string }[] = [
@@ -31,6 +36,7 @@ export default function TaskForm({
   const [description, setDescription] = useState(initialValue.description ?? "");
   const [status, setStatus] = useState<TaskStatus>(initialValue.status);
   const [error, setError] = useState<string | null>(null);
+  const idPrefix = useId();
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -57,58 +63,50 @@ export default function TaskForm({
     <form
       aria-label={label}
       onSubmit={handleSubmit}
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
-      <label className="flex flex-col gap-1 text-sm">
-        タイトル
-        <input
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${idPrefix}-title`}>タイトル</Label>
+        <Input
+          id={`${idPrefix}-title`}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+          aria-invalid={error ? true : undefined}
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        説明
-        <textarea
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${idPrefix}-description`}>説明</Label>
+        <Textarea
+          id={`${idPrefix}-description`}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
-          className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
         />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        ステータス
-        <select
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${idPrefix}-status`}>ステータス</Label>
+        <NativeSelect
+          id={`${idPrefix}-status`}
           value={status}
           onChange={(event) => setStatus(event.target.value as TaskStatus)}
-          className="rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
         >
           {statusOptions.map((option) => (
-            <option key={option.value} value={option.value}>
+            <NativeSelectOption key={option.value} value={option.value}>
               {option.label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
       <div className="flex gap-2">
-        <button
-          type="submit"
-          className="rounded bg-foreground px-3 py-1 text-sm text-background"
-        >
-          {submitLabel}
-        </button>
+        <Button type="submit">{submitLabel}</Button>
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-zinc-300 px-3 py-1 text-sm dark:border-zinc-700"
-          >
+          <Button type="button" variant="outline" onClick={onCancel}>
             キャンセル
-          </button>
+          </Button>
         )}
       </div>
     </form>

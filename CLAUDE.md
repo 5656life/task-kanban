@@ -19,12 +19,14 @@ src/
 │   ├── layout.tsx      # 共通レイアウト
 │   └── page.tsx        # トップページ
 ├── components/
+│   ├── ui/             # shadcn/ui のコンポーネント（CLIで追加: button / card / badge / input / textarea / label / native-select / alert）
 │   ├── KanbanBoard.tsx # 3列カンバン本体（状態管理・CRUD・削除確認）
 │   ├── TaskCard.tsx    # タスクカード（表示/編集切替）
 │   └── TaskForm.tsx    # 追加・編集共用フォーム
 ├── lib/
 │   ├── supabase.ts     # Supabaseクライアント生成・環境変数取得
-│   └── tasks.ts        # tasksテーブルのCRUD（fetch/create/update/delete）
+│   ├── tasks.ts        # tasksテーブルのCRUD（fetch/create/update/delete）
+│   └── utils.ts        # cn()（shadcn/ui 用のクラス結合。clsx + tailwind-merge）
 ├── types/
 │   └── task.ts         # Task / TaskInput / TaskStatus
 └── instrumentation.ts  # サーバー起動時のSupabase接続確認
@@ -49,6 +51,17 @@ src/
 - Tailwind CSS v4 を Turbopack ローダー (`@tailwindcss/turbopack`) 経由で `*.css` に適用している（`next.config.ts` の `turbopack.rules`）。PostCSS 設定ファイルはない。
 - パスエイリアス: `@/*` → `src/*` (`tsconfig.json`)。
 
+## shadcn/ui
+
+- `components.json` で設定済み（style `base-nova`、baseColor `neutral`、アイコンは `lucide-react`、CSS 変数方式）。コンポーネント基盤は **Base UI**（`@base-ui/react`）で、Radix ではない。Radix 系の知識・コードをそのまま流用しない。
+- コンポーネント追加は CLI で行う: `npx shadcn@latest add <name>`（`src/components/ui/` に生成される）。手書きでコピーしない。使い方・API は Context7 MCP（`/websites/ui_shadcn`）で最新を確認する。
+- 生成された `src/components/ui/*` は直接編集しない方針（スタイル調整は `className` で行う）。更新は `add` の再実行で行う。
+- クラスの結合は `@/lib/utils` の `cn()` を使う。
+- テーマ（色・角丸）は `src/app/globals.css` の CSS 変数（`--background` `--primary` など）で管理する。ダークモードは `.dark` クラス（`@custom-variant dark`）。
+- **注意:** `shadcn init` / `add` は `globals.css` を書き換える。`@theme inline` の `--font-sans` は `var(--font-geist-sans)` を指す必要がある（`var(--font-sans)` になると自己参照でフォントが効かない）。実行後は差分を確認する。
+- カンバン画面（`KanbanBoard` / `TaskCard` / `TaskForm`）は shadcn/ui のコンポーネントで構成済み。ステータス選択は既存テストが `fireEvent.change` で操作するため `NativeSelect`（ネイティブ select）を使う。アクセシビリティ上の名前（テストが依存）は「画面・コンポーネントの規約」を参照し、変えないこと。
+- **注意:** `shadcn add` が生成する `ui/*` は `import { cn } from "cn"`（npm の `cn` パッケージ）になることがある。生成後は `@/lib/utils` に直す。
+
 ## Supabase
 
 - 接続には `@supabase/supabase-js` を使う。Supabase クライアントは `src/lib/supabase.ts` の `createSupabaseClient()` で生成する（環境変数の読み取りは `getSupabaseEnv()`、未設定時は例外を投げる）。
@@ -69,6 +82,18 @@ src/
 - アクセシビリティ上の名前はテストが依存している: 各列は `<section aria-label="Todo|In Progress|Done">`、カードは `<article aria-label={title}>`、フォームは `<form aria-label="タスクを追加">` / `「{title}を編集」`、ボタンは `追加` `編集` `保存` `キャンセル` `削除`。変更する場合はテストも同時に更新する。
 - ステータスの選択肢は `TaskForm.tsx` の `statusOptions` が唯一の定義元（列の見出しにも使用）。ステータスを増やす場合は DB の check 制約（`apply_migration`）、`types/task.ts`、`statusOptions` を揃えて変更する。
 - ドラッグ&ドロップ、認証、並び替えは未実装（一覧は `created_at` 昇順）。
+
+## デザインルール
+
+- **部品は shadcn/ui を使う**: ボタン・入力・カード・バッジ・アラートなどは `src/components/ui/` のコンポーネントを使い、素の `<button>` / `<input>` に Tailwind を直書きしない。必要な部品は `npx shadcn@latest add` で追加する。
+- **色は意味のあるテーマ変数で指定する**: `bg-background` `bg-muted` `text-muted-foreground` `text-destructive` `border-border` など。`zinc-*` などの固定色は使わない。例外はステータス色のみ（`KanbanBoard.tsx` の `statusDotClass`: Todo=slate / In Progress=amber / Done=emerald）。ステータスを増やしたら色も追加する。
+- **ボタンの使い分け**: 主操作（追加・保存）は `default`、キャンセル・編集は `outline`、削除は `destructive`。カード内は `size="sm"`。
+- **アイコン**: `lucide-react` のみ。ボタン内は `data-icon="inline-start"` + `aria-hidden="true"` を付け、ボタンのアクセシブル名（テキスト）は変えない。アイコンのみのボタンは作らない。
+- **カード・列**: カードは `Card`（一覧内は `size="sm"`、`shadow-sm`、hover で `shadow-md`）。列は `rounded-2xl bg-muted/60` の面に、ステータス色のドット・見出し・件数 `Badge` を並べる。空状態は破線ボーダー + `text-muted-foreground`。
+- **フォーム**: `Label` の `htmlFor` と入力の `id`（`useId()` で生成）を対応させる。エラーは `role="alert"` で表示し、入力には `aria-invalid` を付ける。ステータス選択はネイティブ select（`NativeSelect`）。
+- **レイアウト**: コンテンツ幅は `max-w-6xl`、余白は Tailwind のスペーシング（`gap-3` `gap-4` `gap-8` など）、列は `md:grid-cols-3`、モバイルは縦積み。画面側の余白は `px-4 sm:px-6`。
+- **ダークモード**: テーマ変数を使えば自動で追従するため、`dark:` の個別指定は原則書かない。
+- **確認**: デザインを変更したら Playwright MCP でデスクトップ幅とモバイル幅（375px）のスクリーンショットを撮って確認する。
 
 ## テスト
 
