@@ -18,8 +18,15 @@ src/
 │   ├── globals.css     # グローバルスタイル
 │   ├── layout.tsx      # 共通レイアウト
 │   └── page.tsx        # トップページ
+├── components/
+│   ├── KanbanBoard.tsx # 3列カンバン本体（状態管理・CRUD・削除確認）
+│   ├── TaskCard.tsx    # タスクカード（表示/編集切替）
+│   └── TaskForm.tsx    # 追加・編集共用フォーム
 ├── lib/
-│   └── supabase.ts     # Supabaseクライアント生成・環境変数取得
+│   ├── supabase.ts     # Supabaseクライアント生成・環境変数取得
+│   └── tasks.ts        # tasksテーブルのCRUD（fetch/create/update/delete）
+├── types/
+│   └── task.ts         # Task / TaskInput / TaskStatus
 └── instrumentation.ts  # サーバー起動時のSupabase接続確認
 ```
 
@@ -49,10 +56,23 @@ src/
 - `src/instrumentation.ts` の `register()` で、サーバー起動時に一度だけ Supabase（`/auth/v1/health`）への接続を確認する。成功時はログを出さず、失敗時のみ `console.error` で `[supabase] 接続失敗: ...` を出す。環境変数を変更した場合は `npm run dev` の再起動が必要。
 - Supabase プロジェクト（`task-kanban`、リージョン ap-northeast-1）の情報・テーブル操作は Supabase MCP（`.mcp.json`）で確認する。
 - テストでは Supabase など外部依存のみモック化する（テストルール参照）。
+- `tasks` テーブル（`public`）: `id uuid`(PK) / `title text`(空白のみ不可) / `description text` / `status text`(`todo` | `in_progress` | `done`、既定 `todo`) / `created_at timestamptz`。スキーマ変更は Supabase MCP の `apply_migration` で行う。
+- 認証なし運用のため RLS は有効だが `anon` に全操作を許可している。**新規テーブルは RLS ポリシーに加えて `grant ... to anon` も必要**（無いと `permission denied` になる）。認証を導入する際はポリシーと権限を見直す。
+- データ取得・更新は `src/lib/tasks.ts` 経由でクライアントコンポーネント（`KanbanBoard`）から行う。API成功後に state を更新して一覧へ即時反映する。UIテストは `@/lib/tasks` をモックし、`tasks.ts` のテストは `@/lib/supabase` をモックする。
+- `@testing-library/jest-dom` は未導入。アサーションは `toBeTruthy()` / `toBeNull()` / `textContent` など標準のマッチャーで書く。
+
+## 画面・コンポーネントの規約
+
+- カンバン画面は Client Component（`"use client"`）。データ取得は `KanbanBoard` が `useEffect` で `fetchTasks()` を呼ぶ。`app/page.tsx` は同期の Server Component のまま `<KanbanBoard />` を置くだけにする（async にするとユニットテスト不可）。
+- 状態更新は「API成功後に state へ反映」。失敗時は `role="alert"` でエラー表示し、一覧は変更しない。エラー文言は `タスクの取得/追加/更新/削除に失敗しました`、タイトル未入力は `タイトルを入力してください`（`tasks.ts` と `TaskForm` の両方で検証）。
+- 削除は `window.confirm` で確認してから実行する（キャンセル時は何もしない）。
+- アクセシビリティ上の名前はテストが依存している: 各列は `<section aria-label="Todo|In Progress|Done">`、カードは `<article aria-label={title}>`、フォームは `<form aria-label="タスクを追加">` / `「{title}を編集」`、ボタンは `追加` `編集` `保存` `キャンセル` `削除`。変更する場合はテストも同時に更新する。
+- ステータスの選択肢は `TaskForm.tsx` の `statusOptions` が唯一の定義元（列の見出しにも使用）。ステータスを増やす場合は DB の check 制約（`apply_migration`）、`types/task.ts`、`statusOptions` を揃えて変更する。
+- ドラッグ&ドロップ、認証、並び替えは未実装（一覧は `created_at` 昇順）。
 
 ## テスト
 
-- Vitest + React Testing Library + jsdom。設定は `vitest.config.mts`（`vite-tsconfig-paths` により `@/` エイリアスが使える）。
+- Vitest + React Testing Library + jsdom。各テストの先頭で `cleanup()` と `vi.resetAllMocks()` を行い、テスト間で状態を共有しない（モックのデフォルト実装は `beforeEach` で再設定する）。設定は `vitest.config.mts`（`vite-tsconfig-paths` により `@/` エイリアスが使える）。
 - テストの対象は `src/**/*.test.{ts,tsx}` と `__tests__/**/*.test.{ts,tsx}`。
 - Vitest は `async` Server Component をサポートしない。そのようなコンポーネントは E2E テストで検証する（同期コンポーネントのみユニットテスト可能）。
 
