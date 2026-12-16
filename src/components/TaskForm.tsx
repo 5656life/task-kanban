@@ -1,18 +1,12 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import TaskStatusSelect from "@/components/TaskStatusSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskInput, TaskStatus } from "@/types/task";
-
-export const statusOptions: { value: TaskStatus; label: string }[] = [
-  { value: "todo", label: "Todo" },
-  { value: "in_progress", label: "In Progress" },
-  { value: "done", label: "Done" },
-];
 
 type TaskFormProps = {
   label: string;
@@ -82,20 +76,7 @@ export default function TaskForm({
           onChange={(event) => setDescription(event.target.value)}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${idPrefix}-status`}>ステータス</Label>
-        <NativeSelect
-          id={`${idPrefix}-status`}
-          value={status}
-          onChange={(event) => setStatus(event.target.value as TaskStatus)}
-        >
-          {statusOptions.map((option) => (
-            <NativeSelectOption key={option.value} value={option.value}>
-              {option.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </div>
+      <TaskStatusSelect value={status} onChange={setStatus} />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

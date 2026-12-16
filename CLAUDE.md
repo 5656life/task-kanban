@@ -20,12 +20,18 @@ src/
 │   └── page.tsx        # トップページ
 ├── components/
 │   ├── ui/             # shadcn/ui のコンポーネント（CLIで追加: button / card / badge / input / textarea / label / native-select / alert）
-│   ├── KanbanBoard.tsx # 3列カンバン本体（状態管理・CRUD・削除確認）
+│   ├── KanbanBoard.tsx # 3列カンバン本体（画面構成・削除確認）
+│   ├── KanbanColumn.tsx # 1列分（見出し・件数・空状態・カード一覧）
 │   ├── TaskCard.tsx    # タスクカード（表示/編集切替）
-│   └── TaskForm.tsx    # 追加・編集共用フォーム
+│   ├── TaskView.tsx    # カードの表示モード
+│   ├── TaskForm.tsx    # 追加・編集共用フォーム
+│   └── TaskStatusSelect.tsx # ステータス選択
+├── hooks/
+│   └── useTasks.ts     # タスク一覧の状態管理・CRUD
 ├── lib/
 │   ├── supabase.ts     # Supabaseクライアント生成・環境変数取得
 │   ├── tasks.ts        # tasksテーブルのCRUD（fetch/create/update/delete）
+│   ├── taskStatus.ts   # ステータスの定義（statusOptions / statusDotClass）
 │   └── utils.ts        # cn()（shadcn/ui 用のクラス結合。clsx + tailwind-merge）
 ├── types/
 │   └── task.ts         # Task / TaskInput / TaskStatus
@@ -59,7 +65,7 @@ src/
 - クラスの結合は `@/lib/utils` の `cn()` を使う。
 - テーマ（色・角丸）は `src/app/globals.css` の CSS 変数（`--background` `--primary` など）で管理する。ダークモードは `.dark` クラス（`@custom-variant dark`）。
 - **注意:** `shadcn init` / `add` は `globals.css` を書き換える。`@theme inline` の `--font-sans` は `var(--font-geist-sans)` を指す必要がある（`var(--font-sans)` になると自己参照でフォントが効かない）。実行後は差分を確認する。
-- カンバン画面（`KanbanBoard` / `TaskCard` / `TaskForm`）は shadcn/ui のコンポーネントで構成済み。ステータス選択は既存テストが `fireEvent.change` で操作するため `NativeSelect`（ネイティブ select）を使う。アクセシビリティ上の名前（テストが依存）は「画面・コンポーネントの規約」を参照し、変えないこと。
+- カンバン画面（`src/components/` 直下）は shadcn/ui のコンポーネントで構成済み。ステータス選択は既存テストが `fireEvent.change` で操作するため `NativeSelect`（ネイティブ select）を使う。アクセシビリティ上の名前（テストが依存）は「画面・コンポーネントの規約」を参照し、変えないこと。
 - **注意:** `shadcn add` が生成する `ui/*` は `import { cn } from "cn"`（npm の `cn` パッケージ）になることがある。生成後は `@/lib/utils` に直す。
 
 ## Supabase
@@ -71,22 +77,22 @@ src/
 - テストでは Supabase など外部依存のみモック化する（テストルール参照）。
 - `tasks` テーブル（`public`）: `id uuid`(PK) / `title text`(空白のみ不可) / `description text` / `status text`(`todo` | `in_progress` | `done`、既定 `todo`) / `created_at timestamptz`。スキーマ変更は Supabase MCP の `apply_migration` で行う。
 - 認証なし運用のため RLS は有効だが `anon` に全操作を許可している。**新規テーブルは RLS ポリシーに加えて `grant ... to anon` も必要**（無いと `permission denied` になる）。認証を導入する際はポリシーと権限を見直す。
-- データ取得・更新は `src/lib/tasks.ts` 経由でクライアントコンポーネント（`KanbanBoard`）から行う。API成功後に state を更新して一覧へ即時反映する。UIテストは `@/lib/tasks` をモックし、`tasks.ts` のテストは `@/lib/supabase` をモックする。
+- データ取得・更新は `src/lib/tasks.ts` 経由で`useTasks`（`KanbanBoard` が利用）から行う。API成功後に state を更新して一覧へ即時反映する。UIテストは `@/lib/tasks` をモックし、`tasks.ts` のテストは `@/lib/supabase` をモックする。
 - `@testing-library/jest-dom` は未導入。アサーションは `toBeTruthy()` / `toBeNull()` / `textContent` など標準のマッチャーで書く。
 
 ## 画面・コンポーネントの規約
 
-- カンバン画面は Client Component（`"use client"`）。データ取得は `KanbanBoard` が `useEffect` で `fetchTasks()` を呼ぶ。`app/page.tsx` は同期の Server Component のまま `<KanbanBoard />` を置くだけにする（async にするとユニットテスト不可）。
+- カンバン画面は Client Component（`"use client"`）。データ取得は `KanbanBoard` が使う `useTasks` が `useEffect` で `fetchTasks()` を呼ぶ。`app/page.tsx` は同期の Server Component のまま `<KanbanBoard />` を置くだけにする（async にするとユニットテスト不可）。
 - 状態更新は「API成功後に state へ反映」。失敗時は `role="alert"` でエラー表示し、一覧は変更しない。エラー文言は `タスクの取得/追加/更新/削除に失敗しました`、タイトル未入力は `タイトルを入力してください`（`tasks.ts` と `TaskForm` の両方で検証）。
 - 削除は `window.confirm` で確認してから実行する（キャンセル時は何もしない）。
 - アクセシビリティ上の名前はテストが依存している: 各列は `<section aria-label="Todo|In Progress|Done">`、カードは `<article aria-label={title}>`、フォームは `<form aria-label="タスクを追加">` / `「{title}を編集」`、ボタンは `追加` `編集` `保存` `キャンセル` `削除`。変更する場合はテストも同時に更新する。
-- ステータスの選択肢は `TaskForm.tsx` の `statusOptions` が唯一の定義元（列の見出しにも使用）。ステータスを増やす場合は DB の check 制約（`apply_migration`）、`types/task.ts`、`statusOptions` を揃えて変更する。
+- ステータスの選択肢は `lib/taskStatus.ts` の `statusOptions` が唯一の定義元（列の見出しにも使用）。ステータスを増やす場合は DB の check 制約（`apply_migration`）、`types/task.ts`、`statusOptions` を揃えて変更する。
 - ドラッグ&ドロップ、認証、並び替えは未実装（一覧は `created_at` 昇順）。
 
 ## デザインルール
 
 - **部品は shadcn/ui を使う**: ボタン・入力・カード・バッジ・アラートなどは `src/components/ui/` のコンポーネントを使い、素の `<button>` / `<input>` に Tailwind を直書きしない。必要な部品は `npx shadcn@latest add` で追加する。
-- **色は意味のあるテーマ変数で指定する**: `bg-background` `bg-muted` `text-muted-foreground` `text-destructive` `border-border` など。`zinc-*` などの固定色は使わない。例外はステータス色のみ（`KanbanBoard.tsx` の `statusDotClass`: Todo=slate / In Progress=amber / Done=emerald）。ステータスを増やしたら色も追加する。
+- **色は意味のあるテーマ変数で指定する**: `bg-background` `bg-muted` `text-muted-foreground` `text-destructive` `border-border` など。`zinc-*` などの固定色は使わない。例外はステータス色のみ（`lib/taskStatus.ts` の `statusDotClass`: Todo=slate / In Progress=amber / Done=emerald）。ステータスを増やしたら色も追加する。
 - **ボタンの使い分け**: 主操作（追加・保存）は `default`、キャンセル・編集は `outline`、削除は `destructive`。カード内は `size="sm"`。
 - **アイコン**: `lucide-react` のみ。ボタン内は `data-icon="inline-start"` + `aria-hidden="true"` を付け、ボタンのアクセシブル名（テキスト）は変えない。アイコンのみのボタンは作らない。
 - **カード・列**: カードは `Card`（一覧内は `size="sm"`、`shadow-sm`、hover で `shadow-md`）。列は `rounded-2xl bg-muted/60` の面に、ステータス色のドット・見出し・件数 `Badge` を並べる。空状態は破線ボーダー + `text-muted-foreground`。
