@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
 import TaskForm from "@/components/TaskForm";
-import { Button } from "@/components/ui/button";
+import TaskView from "@/components/TaskView";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Task, TaskInput } from "@/types/task";
 
@@ -37,34 +36,11 @@ export default function TaskCard({ task, onUpdate, onDelete }: TaskCardProps) {
               onCancel={() => setIsEditing(false)}
             />
           ) : (
-            <div className="flex flex-col gap-2">
-              <h3 className="font-medium leading-snug">{task.title}</h3>
-              {task.description && (
-                <p className="text-sm whitespace-pre-wrap text-muted-foreground">
-                  {task.description}
-                </p>
-              )}
-              <div className="flex gap-1.5 pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsEditing(true)}
-                >
-                  <Pencil data-icon="inline-start" aria-hidden="true" />
-                  編集
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => onDelete(task)}
-                >
-                  <Trash2 data-icon="inline-start" aria-hidden="true" />
-                  削除
-                </Button>
-              </div>
-            </div>
+            <TaskView
+              task={task}
+              onEdit={() => setIsEditing(true)}
+              onDelete={() => onDelete(task)}
+            />
           )}
         </CardContent>
       </Card>
