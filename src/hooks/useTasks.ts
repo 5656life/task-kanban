@@ -56,8 +56,10 @@ export function useTasks() {
     try {
       await deleteTask(id);
       setTasks((current) => current.filter((task) => task.id !== id));
+      return true;
     } catch {
       setError("タスクの削除に失敗しました");
+      return false;
     }
   };
 

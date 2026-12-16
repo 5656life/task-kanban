@@ -1,3 +1,5 @@
+"use client";
+
 import { useId } from "react";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";

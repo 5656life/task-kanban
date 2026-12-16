@@ -1,3 +1,5 @@
+"use client";
+
 import TaskCard from "@/components/TaskCard";
 import { Badge } from "@/components/ui/badge";
 import { statusDotClass } from "@/lib/taskStatus";
